@@ -1,0 +1,63 @@
+@prefix mfg:  <https://example.org/ontology/manufacturing#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+#################################################################
+# Shapes for the streaming pipeline. Every Observation the Kafka
+# consumer maps from a telemetry event is validated against this
+# shape before it's trusted -- both structurally (does it have a
+# result, a timestamp, a sensor, a feature of interest?) and
+# semantically, via a SHACL-SPARQL constraint that checks the
+# observed value against *that specific sensor's own* operating
+# envelope (mfg:normalRangeLow / mfg:normalRangeHigh), which is
+# itself modeled data, not a hardcoded threshold.
+#################################################################
+
+mfg:ObservationShape
+    a sh:NodeShape ;
+    sh:targetClass sosa:Observation ;
+    sh:property [
+        sh:path sosa:hasSimpleResult ;
+        sh:datatype xsd:decimal ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Observation must carry exactly one numeric result." ;
+    ] ;
+    sh:property [
+        sh:path sosa:resultTime ;
+        sh:datatype xsd:dateTime ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Observation must carry a result timestamp." ;
+    ] ;
+    sh:property [
+        sh:path sosa:madeBySensor ;
+        sh:class sosa:Sensor ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Observation must reference exactly one sensor." ;
+    ] ;
+    sh:property [
+        sh:path sosa:hasFeatureOfInterest ;
+        sh:class mfg:Equipment ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Observation must reference exactly one piece of equipment." ;
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "Observation value is outside the sensor's normal operating range." ;
+        sh:select """
+            PREFIX sosa: <http://www.w3.org/ns/sosa/>
+            PREFIX mfg: <https://example.org/ontology/manufacturing#>
+            SELECT $this
+            WHERE {
+                $this sosa:hasSimpleResult ?value ;
+                      sosa:madeBySensor ?sensor .
+                ?sensor mfg:normalRangeLow ?lo ;
+                        mfg:normalRangeHigh ?hi .
+                FILTER (?value < ?lo || ?value > ?hi)
+            }
+        """ ;
+    ] .

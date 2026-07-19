@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+*.log
+
+# Generated graph artifacts (regenerate via `python run_demo.py`)
+data/*.ttl
+!data/.gitkeep

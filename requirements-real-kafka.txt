@@ -1,0 +1,3 @@
+# Optional: only needed to run the real-Kafka path (docker/) instead of
+# the default in-process simulator (src/kafka_sim.py).
+kafka-python-ng==2.2.3

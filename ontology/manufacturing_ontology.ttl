@@ -1,0 +1,113 @@
+@prefix mfg:  <https://example.org/ontology/manufacturing#> .
+@prefix sosa: <http://www.w3.org/ns/sosa/> .
+@prefix ssn:  <http://www.w3.org/ns/ssn/> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+#################################################################
+# Manufacturing Semantic Digital Twin Ontology
+#
+# Deliberately aligns with the W3C SOSA/SSN (Sensor, Observation,
+# Sample, and Actuator / Semantic Sensor Network) standard vocabulary
+# instead of inventing a bespoke Sensor/Observation model from scratch.
+# mfg: adds only what SOSA doesn't cover: the manufacturing equipment
+# taxonomy and the WorkCell grouping concept. This is the same
+# "extend a standard, don't reinvent it" pattern used in real
+# industrial ontology work (e.g. against ISA-95, DEXPI, or IEC 61987).
+#################################################################
+
+<https://example.org/ontology/manufacturing> a owl:Ontology ;
+    rdfs:label "Manufacturing Semantic Digital Twin Ontology" ;
+    rdfs:comment "SOSA/SSN-aligned ontology for manufacturing equipment health monitoring." ;
+    owl:imports <http://www.w3.org/ns/sosa/> .
+
+#################################################################
+# Equipment taxonomy -- each is a sosa:Platform (something that
+# hosts sensors) AND a sosa:FeatureOfInterest (the thing an
+# Observation is actually about), which is exactly how SOSA expects
+# a monitored physical asset to be typed.
+#################################################################
+
+mfg:Equipment a owl:Class ;
+    rdfs:subClassOf sosa:Platform, sosa:FeatureOfInterest ;
+    rdfs:label "Manufacturing Equipment" .
+
+mfg:Robot a owl:Class ; rdfs:subClassOf mfg:Equipment ; rdfs:label "Industrial Robot" .
+mfg:ConveyorBelt a owl:Class ; rdfs:subClassOf mfg:Equipment ; rdfs:label "Conveyor Belt" .
+mfg:CNCMachine a owl:Class ; rdfs:subClassOf mfg:Equipment ; rdfs:label "CNC Machine" .
+mfg:Motor a owl:Class ; rdfs:subClassOf mfg:Equipment ; rdfs:label "Motor" .
+
+mfg:WorkCell a owl:Class ;
+    rdfs:label "Work Cell" ;
+    rdfs:comment "A logical grouping of equipment that performs one manufacturing step." .
+
+#################################################################
+# Sensing -- reuse sosa:Sensor and sosa:Observation directly rather
+# than redefining them. mfg: only adds the specific sensor subtypes
+# this plant uses.
+#################################################################
+
+mfg:VibrationSensor a owl:Class ; rdfs:subClassOf sosa:Sensor ; rdfs:label "Vibration Sensor" .
+mfg:TemperatureSensor a owl:Class ; rdfs:subClassOf sosa:Sensor ; rdfs:label "Temperature Sensor" .
+mfg:CurrentSensor a owl:Class ; rdfs:subClassOf sosa:Sensor ; rdfs:label "Motor Current Sensor" .
+
+mfg:Vibration a owl:Class ; rdfs:subClassOf sosa:ObservableProperty ; rdfs:label "Vibration" .
+mfg:Temperature a owl:Class ; rdfs:subClassOf sosa:ObservableProperty ; rdfs:label "Temperature" .
+mfg:MotorCurrent a owl:Class ; rdfs:subClassOf sosa:ObservableProperty ; rdfs:label "Motor Current" .
+
+#################################################################
+# Failure & maintenance concepts (mfg-specific; SOSA has no opinion
+# on failure semantics)
+#################################################################
+
+mfg:FailureMode a owl:Class ; rdfs:label "Failure Mode" .
+mfg:BearingWear a owl:Class ; rdfs:subClassOf mfg:FailureMode ; rdfs:label "Bearing Wear" .
+mfg:Overheating a owl:Class ; rdfs:subClassOf mfg:FailureMode ; rdfs:label "Overheating" .
+mfg:MotorOverload a owl:Class ; rdfs:subClassOf mfg:FailureMode ; rdfs:label "Motor Overload" .
+
+mfg:Alert a owl:Class ;
+    rdfs:label "Alert" ;
+    rdfs:comment "Raised in real time by the streaming SHACL validator when an incoming Observation breaches its sensor's operating envelope." .
+
+#################################################################
+# Object properties (mfg-specific glue; sosa:hosts, sosa:observes,
+# sosa:hasFeatureOfInterest, sosa:madeBySensor, sosa:observedProperty
+# are reused unmodified from the SOSA vocabulary)
+#################################################################
+
+mfg:partOfCell a owl:ObjectProperty ;
+    rdfs:label "part of work cell" ;
+    rdfs:domain mfg:Equipment ;
+    rdfs:range mfg:WorkCell .
+
+mfg:hasFailureMode a owl:ObjectProperty ;
+    rdfs:domain mfg:Equipment ;
+    rdfs:range mfg:FailureMode .
+
+mfg:raisedBy a owl:ObjectProperty ;
+    rdfs:comment "Links an Alert back to the Observation that triggered it." ;
+    rdfs:domain mfg:Alert ;
+    rdfs:range sosa:Observation .
+
+mfg:concerns a owl:ObjectProperty ;
+    rdfs:domain mfg:Alert ;
+    rdfs:range mfg:Equipment .
+
+#################################################################
+# Data properties
+#################################################################
+
+mfg:normalRangeLow a owl:DatatypeProperty ;
+    rdfs:domain sosa:Sensor ;
+    rdfs:range xsd:decimal .
+
+mfg:normalRangeHigh a owl:DatatypeProperty ;
+    rdfs:domain sosa:Sensor ;
+    rdfs:range xsd:decimal .
+
+mfg:severity a owl:DatatypeProperty ;
+    rdfs:comment "1 (informational) to 5 (critical)." ;
+    rdfs:domain mfg:Alert ;
+    rdfs:range xsd:integer .
